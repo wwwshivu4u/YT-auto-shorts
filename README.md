@@ -32,7 +32,8 @@ Built as a **Progressive Web App (PWA)** so it works offline and can be installe
 |---|---|
 | 🤖 **Local AI Highlight Detection** | Leverages local Ollama models (e.g., `gemma3:4b`) to analyze transcripts and video keyframes (multimodal) to surface the top viral moments. |
 | 🗣️ **Local Transcription** | Uses `faster-whisper` for fast, entirely local audio transcription of uploaded videos. |
-| ✍️ **AI Caption Generation** | Auto-generates punchy, high-energy overlay captions (ALL CAPS, 2–5 words each) timed to the clip via local AI. |
+| ✍️ **AI Caption Generation & Learning** | Auto-generates punchy, high-energy overlay captions. Features a **Few-Shot Feedback Loop**: edit AI captions and teach the local LLM your preferred phrasing and grammar for future videos! |
+| 🎨 **Dynamic Caption Styling** | Full control over caption position (Top, Center, Bottom) and alignment (Left, Center, Right), burned-in via custom FFmpeg ASS filters. |
 | 🎞️ **3 Layout Modes** | Portrait Crop · Split Screen · Background Blur — all rendered via FFmpeg at 1080×1920. |
 | 🎵 **Background Music** | Upload local tracks (.mp3/.wav/.m4a) and mix them at custom volume over the rendered Short. |
 | 📤 **Auto YouTube Upload** | Publish directly to YouTube (public / unlisted / private) via OAuth2 — no manual steps. |
@@ -144,15 +145,16 @@ To enable one-click publishing to YouTube:
 ## 🖥️ Usage Walkthrough
 
 1. Open the app → upload a local video or paste a YouTube URL.
-2. Click "Detect Highlights" (uses local Ollama model to find best clips).
+2. Click **"Detect Highlights"** (uses local Ollama model to find best clips).
 3. Select a highlight clip from the list.
 4. Adjust start/end time with the timeline editor.
 5. Pick a layout: Portrait Crop / Split Screen / Background Blur.
-6. Generate AI Captions (via Ollama) → review and edit if needed.
-7. (Optional) Select background music from the Audio panel.
-8. Click "Render Short" → watch the progress bar.
-9. Preview the rendered video in-app.
-10. Click "Publish to YouTube" or open the renders folder.
+6. Generate AI Captions (via Ollama). Edit the text segments if needed and click **"Save & Teach AI"** to improve future generations!
+7. Customize Caption settings: Position, Alignment, Font Size, and Color.
+8. (Optional) Select background music from the Audio panel.
+9. Click **"Render Short"** → watch the progress bar.
+10. Preview the rendered video in-app.
+11. Click **"Publish to YouTube"** or open the renders folder.
 
 ---
 

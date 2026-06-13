@@ -36,6 +36,7 @@ function Slider({
     const rangeSpan = initialEnd - initialStart
     const totalSpan = max - min
 
+    let currentValues = [..._values]
     const handlePointerMove = (moveEvent) => {
       const currentX = moveEvent.clientX
       const deltaX = currentX - startX
@@ -59,14 +60,18 @@ function Slider({
       newStart = Math.round(newStart / step) * step
       newEnd = Math.round(newEnd / step) * step
 
+      currentValues = [newStart, newEnd]
       if (onValueChange) {
-        onValueChange([newStart, newEnd])
+        onValueChange(currentValues)
       }
     }
 
     const handlePointerUp = () => {
       window.removeEventListener("pointermove", handlePointerMove)
       window.removeEventListener("pointerup", handlePointerUp)
+      if (props.onValueCommit) {
+        props.onValueCommit(currentValues)
+      }
     }
 
     window.addEventListener("pointermove", handlePointerMove)

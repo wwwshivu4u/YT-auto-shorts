@@ -93,6 +93,8 @@ class ProcessRequest(BaseModel):
     font_family: str
     font_size: int
     font_color: str
+    caption_position: str = "center"
+    caption_alignment: str = "center"
     bg_music: Optional[str] = None
     bg_music_volume: float
     auto_upload: bool
@@ -110,6 +112,18 @@ class CaptionRequest(BaseModel):
 class OllamaConfigRequest(BaseModel):
     base_url: Optional[str] = None
     model: Optional[str] = None
+
+class FeedbackRequest(BaseModel):
+    project_name: str
+    video_url: str
+    feedback: str
+    clip_details: Optional[dict] = None
+    transcript: Optional[List[dict]] = None
+
+class CaptionFeedbackRequest(BaseModel):
+    original: List[dict]
+    corrected: List[dict]
+
 
 @app.get("/api/projects")
 def get_projects():
@@ -171,6 +185,18 @@ def detect_highlights(req: HighlightRequest):
         return {"clips": clips}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/feedback")
+def submit_feedback(req: FeedbackRequest):
+    try:
+        feedback_file = os.path.join(WORKSPACE_DIR, "feedback.jsonl")
+        import json
+        with open(feedback_file, "a") as f:
+            f.write(json.dumps(req.dict()) + "\n")
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.post("/api/generate-captions")
 def generate_captions(req: CaptionRequest):
@@ -292,7 +318,25 @@ def upload_video(file: UploadFile = File(...)):
     dest = os.path.join(UPLOADS_DIR, safe_name)
     with open(dest, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-    return {"status": "success", "filename": safe_name, "path": dest}
+        
+    duration = 600.0
+    try:
+        cmd = [
+            "ffprobe", 
+            "-v", "error", 
+            "-select_streams", "v:0",
+            "-show_entries", "stream=duration", 
+            "-of", "default=noprint_wrappers=1:nokey=1", 
+            dest
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        out = result.stdout.strip()
+        if out:
+            duration = float(out)
+    except Exception as e:
+        print(f"Failed to get video duration: {e}")
+
+    return {"status": "success", "filename": safe_name, "path": dest, "duration": duration}
 
 @app.post("/api/open-renders")
 def open_renders():
@@ -334,6 +378,26 @@ def start_server_process():
                 cwd=WORKSPACE_DIR
             )
         return {"status": "success", "message": "Server terminal opened"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/learn-captions")
+def learn_captions(req: CaptionFeedbackRequest):
+    """
+    Saves AI caption corrections to a local JSONL file to be used
+    as few-shot examples for future caption generation.
+    """
+    import json
+    feedback_file = os.path.join(WORKSPACE_DIR, "captions_feedback.jsonl")
+    try:
+        with open(feedback_file, "a", encoding="utf-8") as f:
+            entry = {
+                "original": req.original,
+                "corrected": req.corrected,
+                "timestamp": datetime.now().isoformat()
+            }
+            f.write(json.dumps(entry) + "\n")
+        return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -398,6 +462,8 @@ def run_pipeline(req: ProcessRequest):
             font_family=req.font_family,
             font_size=req.font_size,
             font_color=req.font_color,
+            caption_position=req.caption_position,
+            caption_alignment=req.caption_alignment,
             bg_music_path=bg_music_path,
             bg_music_volume=req.bg_music_volume,
             is_youtube=not is_local

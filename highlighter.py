@@ -586,6 +586,30 @@ def generate_captions_ollama(clip_description: str, start_time: float, end_time:
     Uses Ollama to generate punchy, timed caption segments for a video clip.
     Returns a list of caption dicts or None on failure.
     """
+    
+    # Load few-shot examples from feedback
+    examples_text = ""
+    feedback_file = os.path.join(WORKSPACE_DIR, "captions_feedback.jsonl")
+    if os.path.exists(feedback_file):
+        try:
+            with open(feedback_file, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+                # Get last 3 examples
+                examples = []
+                for line in lines[-3:]:
+                    try:
+                        data = json.loads(line)
+                        if "corrected" in data:
+                            examples.append(json.dumps(data["corrected"], indent=2))
+                    except:
+                        pass
+                if examples:
+                    examples_text = "\nHere are examples of the EXACT style, length, and formatting you should use:\n"
+                    for i, ex in enumerate(examples):
+                        examples_text += f"\nExample {i+1}:\n{ex}\n"
+        except Exception as e:
+            print(f"[AI] Failed to load caption feedback: {e}")
+
     duration = end_time - start_time
     prompt = f"""You are a viral YouTube Shorts caption writer.
 
@@ -599,6 +623,8 @@ Space them evenly across the clip duration.
 Rules:
 - Return ONLY valid JSON, no markdown, no explanation
 - All timestamps must be between {start_time:.1f} and {end_time:.1f}
+
+{examples_text}
 
 Return this exact JSON structure:
 [{{"start": {start_time:.1f}, "end": {start_time + duration/6:.1f}, "text": "CAPTION TEXT"}}]"""

@@ -46,6 +46,8 @@ def render_short(
     font_family: str = "Arial",
     font_size: int = 24,
     font_color: str = "#FFFFFF",
+    caption_position: str = "center",
+    caption_alignment: str = "center",
     bg_music_path: str = None,
     bg_music_volume: float = 0.15,
     is_youtube: bool = False
@@ -129,10 +131,20 @@ def render_short(
     # Burn subtitles if available using relative path to avoid Windows drive-colon escape errors
     if use_subs:
         ass_color = format_color_to_ass(font_color)
+        
+        # Calculate ASS Alignment
+        # Top: 7, 8, 9 | Mid: 4, 5, 6 | Bottom: 1, 2, 3
+        pos_offset = {"top": 6, "center": 3, "bottom": 0}.get(caption_position.lower(), 0)
+        align_offset = {"left": 1, "center": 2, "right": 3}.get(caption_alignment.lower(), 2)
+        ass_alignment = pos_offset + align_offset
+        
+        # Calculate MarginV
+        margin_v = 0 if caption_position.lower() == "center" else 150
+        
         subtitle_filter = (
             f"subtitles=temp_subs.srt:force_style="
             f"'Fontname={font_family},Fontsize={font_size},PrimaryColour={ass_color},"
-            f"Outline=2,OutlineColour=&H00000000,Alignment=2,MarginV=150'"
+            f"Outline=2,OutlineColour=&H00000000,Alignment={ass_alignment},MarginV={margin_v}'"
         )
         video_filter = f"{video_filter}; [temp_v]{subtitle_filter}[out_v]"
     else:

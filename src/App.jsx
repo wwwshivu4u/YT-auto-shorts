@@ -26,7 +26,10 @@ import {
   WifiOff,
   RefreshCw,
   ExternalLink,
-  Pencil
+  Pencil,
+  ThumbsUp,
+  ThumbsDown,
+  Brain
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -70,6 +73,8 @@ export default function App() {
   const [fontFamily, setFontFamily] = useState("Arial")
   const [fontSize, setFontSize] = useState(32)
   const [fontColor, setFontColor] = useState("#FFFF00")
+  const [captionPosition, setCaptionPosition] = useState("center") // top, center, bottom
+  const [captionAlignment, setCaptionAlignment] = useState("center") // left, center, right
   const [bgMusic, setBgMusic] = useState("")
   const [musicVol, setMusicVol] = useState(0.15)
   const [autoUpload, setAutoUpload] = useState(true)
@@ -79,6 +84,7 @@ export default function App() {
   const [detectedClips, setDetectedClips] = useState([])
   const [activeClip, setActiveClip] = useState(null)
   const [activeTranscript, setActiveTranscript] = useState([])
+  const [originalAiTranscript, setOriginalAiTranscript] = useState([])
   const [customRules, setCustomRules] = useState("")
 
   // Loading/Operation states
@@ -103,6 +109,7 @@ export default function App() {
   // Resizing widths
   const [leftWidth, setLeftWidth] = useState(300)
   const [rightWidth, setRightWidth] = useState(340)
+  const [isLargeScreen, setIsLargeScreen] = useState(window.innerWidth >= 1024)
 
   // PWA Install
   const [deferredPrompt, setDeferredPrompt] = useState(null)
@@ -128,6 +135,7 @@ export default function App() {
   const [sourceMode, setSourceMode] = useState("youtube")
   const [uploadedVideoPath, setUploadedVideoPath] = useState(null)  // server-side path after upload
   const [isUploadingVideo, setIsUploadingVideo] = useState(false)
+  const [videoDuration, setVideoDuration] = useState(600)
 
   // Workspace container ref
   const workspaceRef = useRef(null)
@@ -184,6 +192,12 @@ export default function App() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall)
     }
+  }, [])
+
+  useEffect(() => {
+    const handleResize = () => setIsLargeScreen(window.innerWidth >= 1024)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
   }, [])
 
   // Poll server health every 5 seconds
@@ -583,6 +597,31 @@ export default function App() {
     }
   }
 
+  const handleFeedback = async (type) => {
+    if (!pipelineStatus.video_url) return;
+    try {
+      const res = await fetch(`${API_URL}/api/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_name: projectName || "Unknown",
+          video_url: pipelineStatus.video_url,
+          feedback: type,
+          clip_details: activeClip,
+          transcript: activeTranscript
+        })
+      });
+      if (res.ok) {
+        alert("Feedback submitted. Thank you!");
+      } else {
+        alert("Failed to submit feedback.");
+      }
+    } catch (err) {
+      console.error("Error submitting feedback:", err);
+      alert("Failed to submit feedback.");
+    }
+  }
+
   // --- Actions ---
 
   const handleDetectHighlights = async () => {
@@ -658,7 +697,7 @@ export default function App() {
       const data = await res.json()
       const clips = data.clips || []
       setDetectedClips(clips)
-      
+
       if (clips.length > 0) {
         setActiveClip(clips[0])
         await handleGenerateAICaptions(clips[0])
@@ -718,6 +757,9 @@ export default function App() {
       if (data.status === "success") {
         setUploadedVideoPath(data.path)
         setIsUploadingVideo(false)
+        if (data.duration) {
+          setVideoDuration(data.duration)
+        }
 
         const isReadyToDetect = !aiMode || (ollamaStatus.online && ollamaStatus.model_ready)
         if (isReadyToDetect) {
@@ -738,7 +780,7 @@ export default function App() {
             const detectData = await detectRes.json()
             const clips = detectData.clips || []
             setDetectedClips(clips)
-            
+
             if (clips.length > 0) {
               setActiveClip(clips[0])
               await handleGenerateAICaptions(clips[0])
@@ -811,6 +853,8 @@ export default function App() {
       font_family: fontFamily,
       font_size: parseInt(fontSize) || 32,
       font_color: fontColor,
+      caption_position: captionPosition,
+      caption_alignment: captionAlignment,
       bg_music: bgMusic || null,
       bg_music_volume: musicVol,
       auto_upload: autoUpload,
@@ -956,6 +1000,7 @@ export default function App() {
       const data = await res.json()
       if (data.captions && data.captions.length > 0) {
         setActiveTranscript(data.captions)
+        setOriginalAiTranscript(data.captions)
         setCaptionSource(data.source || "local_ai")
       }
     } catch (err) {
@@ -1022,7 +1067,7 @@ export default function App() {
   return (
     <div className="flex flex-col min-h-screen bg-[#09090b] text-[#f4f4f5] font-sans selection:bg-zinc-800">
       {/* Premium Header */}
-      <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-3 border-b border-zinc-800 bg-[#09090b]/80 backdrop-blur-md gap-4">
+      <header className="sticky top-0 z-50 flex flex-wrap items-center justify-between px-3 lg:px-6 py-2 lg:py-3 border-b border-zinc-800 bg-[#09090b]/80 backdrop-blur-md gap-3 lg:gap-4">
         {/* Logo */}
         <div
           onClick={() => {
@@ -1031,10 +1076,10 @@ export default function App() {
           }}
           className="flex items-center gap-2.5 cursor-pointer group shrink-0"
         >
-          <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-zinc-900 border border-zinc-800 group-hover:border-zinc-700 transition-all shadow-md">
-            <span className="text-lg animate-pulse">⚡</span>
+          <div className="flex items-center justify-center w-8 h-8 lg:w-9 lg:h-9 rounded-lg bg-zinc-900 border border-zinc-800 group-hover:border-zinc-700 transition-all shadow-md">
+            <span className="text-base lg:text-lg animate-pulse">⚡</span>
           </div>
-          <div>
+          <div className="hidden lg:block">
             <h1 className="text-xl font-bold tracking-tight font-heading bg-gradient-to-r from-zinc-100 to-zinc-400 bg-clip-text text-transparent">
               ShortsForge
             </h1>
@@ -1046,8 +1091,8 @@ export default function App() {
 
         {/* Project Selector – visible in editor mode */}
         {currentView === "editor" && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 min-w-0 flex-1 max-w-sm">
-            <Folder className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          <div className="flex items-center gap-2 px-2 lg:px-3 py-1 lg:py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 min-w-0 flex-1 max-w-sm">
+            <Folder className=" w-3.5 h-3.5 text-zinc-500 shrink-0" />
             <Select
               value={activeProject?.name || "create-new-project"}
               onValueChange={(val) => {
@@ -1058,7 +1103,7 @@ export default function App() {
                 }
               }}
             >
-              <SelectTrigger className="h-7 border-0 bg-transparent p-0 text-xs font-semibold text-zinc-300 focus:ring-0 shadow-none min-w-[120px]">
+              <SelectTrigger className="h-6 lg:h-7 border-0 bg-transparent p-0 text-xs font-semibold text-zinc-300 focus:ring-0 shadow-none min-w-[80px] lg:min-w-[120px] px-3">
                 <SelectValue placeholder="-- New Project --" />
               </SelectTrigger>
               <SelectContent className="border-zinc-800 bg-zinc-950">
@@ -1132,26 +1177,35 @@ export default function App() {
           </div>
         )}
 
-        <div className="flex items-center gap-3 shrink-0">
-          <Button
-            variant={currentView === "home" ? "secondary" : "ghost"}
-            onClick={() => {
-              setCurrentView("home")
-              loadProjectsList()
-            }}
-            className="gap-2 text-xs font-semibold"
-          >
-            <Home className="w-3.5 h-3.5" />
-            Home Dashboard
-          </Button>
-          <Button
-            variant={currentView === "editor" ? "secondary" : "ghost"}
-            onClick={() => setCurrentView("editor")}
-            className="gap-2 text-xs font-semibold"
-          >
-            <Film className="w-3.5 h-3.5" />
-            Editor Workspace
-          </Button>
+        <div className="flex items-center gap-2 lg:gap-3 shrink-0">
+          {/* Navigation Toggle */}
+          <div className="flex items-center gap-1 bg-zinc-900/60 p-1 rounded-lg border border-zinc-800 shrink-0">
+            <button
+              onClick={() => {
+                setCurrentView("home")
+                loadProjectsList()
+              }}
+              title="Home Dashboard"
+              className={`flex items-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-md transition-all text-[11px] font-bold ${currentView === "home"
+                ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
+                : "text-zinc-500 hover:text-zinc-300 border border-transparent"
+                }`}
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Home</span>
+            </button>
+            <button
+              onClick={() => setCurrentView("editor")}
+              title="Editor Workspace"
+              className={`flex items-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-md transition-all text-[11px] font-bold ${currentView === "editor"
+                ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
+                : "text-zinc-500 hover:text-zinc-300 border border-transparent"
+                }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Editor</span>
+            </button>
+          </div>
 
           {/* PWA Install Button */}
           {deferredPrompt && !pwaInstalled && (
@@ -1310,8 +1364,8 @@ export default function App() {
                           </div>
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border shrink-0 ${hasRender
-                                ? "bg-emerald-950/40 border-emerald-900 text-emerald-400"
-                                : "bg-zinc-950/40 border-zinc-800 text-zinc-500"
+                              ? "bg-emerald-950/40 border-emerald-900 text-emerald-400"
+                              : "bg-zinc-950/40 border-zinc-800 text-zinc-500"
                               }`}
                           >
                             {hasRender ? "Rendered" : "No Render"}
@@ -1361,13 +1415,11 @@ export default function App() {
           /* EDITOR WORKSPACE VIEW */
           <div
             ref={workspaceRef}
-            className="flex-1 grid gap-0 overflow-hidden"
-            style={{
-              gridTemplateColumns: `${leftWidth}px 4px 1fr 4px ${rightWidth}px`
-            }}
+            className={`flex-1 overflow-x-hidden ${isLargeScreen ? 'grid gap-0 overflow-y-hidden' : 'flex flex-col gap-4 overflow-y-auto no-scrollbar'}`}
+            style={isLargeScreen ? { gridTemplateColumns: `${leftWidth}px 4px 1fr 4px ${rightWidth}px` } : {}}
           >
             {/* LEFT COLUMN: Configuration Panels */}
-            <section className="flex flex-col gap-4 p-4 border-r border-zinc-900 overflow-y-auto no-scrollbar">
+            <section className={`flex flex-col gap-4 p-4 lg:border-r border-zinc-900 ${isLargeScreen ? 'overflow-y-auto no-scrollbar' : ''}`}>
 
               {/* Global Settings Panel */}
               <Card className="border-zinc-800/80 bg-zinc-950/30 overflow-hidden">
@@ -1403,19 +1455,20 @@ export default function App() {
                         <div className="flex flex-col gap-0.5">
                           <span className="text-xs font-bold text-zinc-200">Local AI (Ollama)</span>
                           <span className="text-[10px] font-semibold uppercase"
-                            style={{color:
-                              ollamaStatus.online === null ? '#71717a' :
-                              ollamaStatus.online && ollamaStatus.model_ready ? '#34d399' :
-                              ollamaStatus.online && !ollamaStatus.model_ready ? '#f59e0b' :
-                              '#f87171'
+                            style={{
+                              color:
+                                ollamaStatus.online === null ? '#71717a' :
+                                  ollamaStatus.online && ollamaStatus.model_ready ? '#34d399' :
+                                    ollamaStatus.online && !ollamaStatus.model_ready ? '#f59e0b' :
+                                      '#f87171'
                             }}>
                             {ollamaStatus.online === null
                               ? '⟳ Checking...'
                               : ollamaStatus.online && ollamaStatus.model_ready
-                              ? `● Ready · ${ollamaStatus.current_model}`
-                              : ollamaStatus.online && !ollamaStatus.model_ready
-                              ? `⚠ Run: ollama pull ${ollamaStatus.current_model}`
-                              : '● Offline — run: ollama serve'}
+                                ? `● Ready · ${ollamaStatus.current_model}`
+                                : ollamaStatus.online && !ollamaStatus.model_ready
+                                  ? `⚠ Run: ollama pull ${ollamaStatus.current_model}`
+                                  : '● Offline — run: ollama serve'}
                           </span>
                         </div>
                         <button
@@ -1434,7 +1487,7 @@ export default function App() {
                               setOllamaModel(val)
                               fetch(`${API_URL}/api/ollama-config`, {
                                 method: 'POST',
-                                headers: {'Content-Type': 'application/json'},
+                                headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ model: val })
                               })
                             }}
@@ -1461,7 +1514,7 @@ export default function App() {
                           onBlur={() => {
                             fetch(`${API_URL}/api/ollama-config`, {
                               method: 'POST',
-                              headers: {'Content-Type': 'application/json'},
+                              headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ base_url: ollamaUrl })
                             }).then(() => fetchOllamaStatus())
                           }}
@@ -1523,13 +1576,15 @@ export default function App() {
             </section>
 
             {/* Resize handle left */}
-            <div
-              onMouseDown={handleLeftResize}
-              className="w-1 cursor-col-resize hover:bg-zinc-800 bg-[#09090b] transition-colors self-stretch"
-            />
+            {isLargeScreen && (
+              <div
+                onMouseDown={handleLeftResize}
+                className="w-1 cursor-col-resize hover:bg-zinc-800 bg-[#09090b] transition-colors self-stretch"
+              />
+            )}
 
             {/* CENTER COLUMN: Live Canvas Editor & Timeline */}
-            <section className="flex flex-col gap-4 p-4 overflow-y-auto no-scrollbar bg-[#09090b]/50">
+            <section className={`flex flex-col gap-4 p-4 bg-[#09090b]/50 ${isLargeScreen ? 'overflow-y-auto no-scrollbar' : ''}`}>
               {/* Source Input */}
               <Card className="border-zinc-800/80 bg-zinc-950/30 p-4">
                 <div className="flex flex-col gap-3">
@@ -1538,8 +1593,8 @@ export default function App() {
                     <button
                       onClick={() => { setSourceMode("youtube"); setUploadedVideoPath(null) }}
                       className={`text-[11px] font-bold px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${sourceMode === "youtube"
-                          ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
-                          : "text-zinc-500 hover:text-zinc-300 border border-transparent"
+                        ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
+                        : "text-zinc-500 hover:text-zinc-300 border border-transparent"
                         }`}
                     >
                       <Tv className="w-3.5 h-3.5" />
@@ -1548,8 +1603,8 @@ export default function App() {
                     <button
                       onClick={() => setSourceMode("local")}
                       className={`text-[11px] font-bold px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${sourceMode === "local"
-                          ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
-                          : "text-zinc-500 hover:text-zinc-300 border border-transparent"
+                        ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
+                        : "text-zinc-500 hover:text-zinc-300 border border-transparent"
                         }`}
                     >
                       <UploadCloud className="w-3.5 h-3.5" />
@@ -1694,8 +1749,8 @@ export default function App() {
                         key={mode.key}
                         onClick={() => setCurrentLayout(mode.key)}
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all ${currentLayout === mode.key
-                            ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
-                            : "text-zinc-500 hover:text-zinc-350 border border-transparent"
+                          ? "bg-zinc-800 text-zinc-100 border border-zinc-700/60 shadow"
+                          : "text-zinc-500 hover:text-zinc-350 border border-transparent"
                           }`}
                       >
                         {mode.label}
@@ -1743,6 +1798,24 @@ export default function App() {
                             />
                           </video>
                         </div>
+                        <div className="flex gap-2 mt-1">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="h-7 px-2 text-[10px] gap-1 bg-zinc-900 border-zinc-700 hover:bg-emerald-950/40 hover:text-emerald-400"
+                            onClick={() => handleFeedback('thumbs_up')}
+                          >
+                            <ThumbsUp className="w-3.5 h-3.5" /> Good AI
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="h-7 px-2 text-[10px] gap-1 bg-zinc-900 border-zinc-700 hover:bg-red-950/40 hover:text-red-400"
+                            onClick={() => handleFeedback('thumbs_down')}
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" /> Bad AI
+                          </Button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1765,7 +1838,7 @@ export default function App() {
                           Open Folder
                         </Button>
                       </div>
-                      
+
                       <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto pr-1 no-scrollbar">
                         {activeProject.renders.map((render, idx) => {
                           const duration = render.end_time - render.start_time
@@ -1776,15 +1849,14 @@ export default function App() {
                             minute: '2-digit'
                           })
                           const isSelected = pipelineStatus.video_url === render.video_url
-                          
+
                           return (
                             <div
                               key={idx}
-                              className={`flex flex-col gap-2 p-2.5 rounded-lg border bg-zinc-900/30 transition-all ${
-                                isSelected 
-                                  ? "border-emerald-700/60 bg-emerald-950/10 shadow" 
-                                  : "border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/50"
-                              }`}
+                              className={`flex flex-col gap-2 p-2.5 rounded-lg border bg-zinc-900/30 transition-all ${isSelected
+                                ? "border-emerald-700/60 bg-emerald-950/10 shadow"
+                                : "border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/50"
+                                }`}
                             >
                               {/* Mini Video Player */}
                               <div className="aspect-[9/16] max-h-[140px] rounded bg-black overflow-hidden relative group/vid flex items-center justify-center">
@@ -1797,7 +1869,7 @@ export default function App() {
                                   className="w-full h-full object-contain"
                                   preload="metadata"
                                 />
-                                
+
                                 {/* Play overlay button */}
                                 <button
                                   onClick={() => {
@@ -1814,7 +1886,7 @@ export default function App() {
                                   <Play className="w-6 h-6 text-white drop-shadow" />
                                 </button>
                               </div>
-                              
+
                               {/* Render Meta details */}
                               <div className="flex flex-col gap-0.5 text-[10px]">
                                 <span className="font-bold text-zinc-300 truncate" title={formattedTime}>
@@ -1827,7 +1899,7 @@ export default function App() {
                                   📱 {render.layout_mode.replace('_', ' ')}
                                 </span>
                               </div>
-                              
+
                               {/* Action buttons */}
                               <div className="flex gap-1.5 mt-1">
                                 <Button
@@ -1890,24 +1962,37 @@ export default function App() {
                       <Slider
                         value={[activeClip ? activeClip.start : 0, activeClip ? activeClip.end : 30]}
                         min={0}
-                        max={600}
+                        max={sourceMode === "local" ? videoDuration : 600}
                         step={0.5}
-                        minStepsBetweenThumbs={10}
+                        minStepsBetweenThumbs={2}
                         onValueChange={(val) => {
-                          const [s, e] = val
-                          // Clamp duration to max 58s
-                          let newEnd = e
-                          if (e - s > 58) {
-                            newEnd = s + 58
+                          let [s, e] = val
+                          const oldS = activeClip?.start || 0
+                          const oldE = activeClip?.end || 30
+                          
+                          if (e - s > 58.01) {
+                            if (s !== oldS && e === oldE) {
+                               e = s + 58
+                            } else if (e !== oldE && s === oldS) {
+                               s = e - 58
+                            } else {
+                               e = s + 58
+                            }
                           }
+                          
                           const updated = {
+                            ...activeClip,
                             start: s,
-                            end: newEnd,
+                            end: e,
                             score: activeClip?.score || 85,
                             description: activeClip?.description || "Highlight Spike Segment"
                           }
                           setActiveClip(updated)
-                          generateMockTranscript(s, newEnd, updated.description)
+                        }}
+                        onValueCommit={(val) => {
+                          let [s, e] = val
+                          if (e - s > 58.01) e = s + 58
+                          generateMockTranscript(s, e, activeClip?.description || "Highlight Spike Segment")
                         }}
                         className="py-1 cursor-pointer"
                       />
@@ -2003,6 +2088,59 @@ export default function App() {
                             </div>
                           )}
 
+                          {/* Auto Caption Editor */}
+                          {captionMode === "auto" && captionsEnabled && activeTranscript.length > 0 && (
+                            <div className="w-full flex flex-col gap-2 p-3 rounded-xl bg-zinc-900/30 border border-zinc-800">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">AI Captions ({activeTranscript.length})</span>
+                                <Button
+                                  size="sm"
+                                  onClick={async () => {
+                                    try {
+                                      const res = await fetch(`${API_URL}/api/learn-captions`, {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          original: originalAiTranscript,
+                                          corrected: activeTranscript
+                                        })
+                                      })
+                                      if (res.ok) {
+                                        alert("Feedback saved! The AI will learn from your edits for future videos.")
+                                      } else {
+                                        alert("Failed to save feedback.")
+                                      }
+                                    } catch(e) {
+                                      console.error("Failed to save caption feedback", e)
+                                      alert("Error saving feedback.")
+                                    }
+                                  }}
+                                  className="h-6 px-2.5 text-[10px] font-bold bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-800 gap-1"
+                                >
+                                  <Brain className="w-3 h-3" /> Save & Teach AI
+                                </Button>
+                              </div>
+                              <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1 no-scrollbar">
+                                {activeTranscript.map((segment, idx) => (
+                                  <div key={idx} className="flex items-center gap-2">
+                                    <span className="text-[9px] text-zinc-500 font-mono w-16 text-right shrink-0">
+                                      {formatTime(segment.start)}
+                                    </span>
+                                    <Input 
+                                      value={segment.text}
+                                      onChange={(e) => {
+                                        const updated = [...activeTranscript]
+                                        updated[idx].text = e.target.value
+                                        setActiveTranscript(updated)
+                                      }}
+                                      className="h-7 text-[11px] bg-zinc-950/60 border-zinc-800 font-mono"
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Caption Style Controls */}
                           <div className={`grid grid-cols-2 gap-4 w-full text-xs transition-opacity ${!captionsEnabled ? "opacity-40 pointer-events-none" : ""}`}>
                             <div className="flex flex-col gap-1.5">
@@ -2054,6 +2192,38 @@ export default function App() {
                             </div>
 
                             <div className="flex flex-col gap-1.5">
+                              <Label htmlFor="cap-pos" className="text-zinc-400 font-semibold">
+                                Position
+                              </Label>
+                              <Select value={captionPosition} onValueChange={(val) => setCaptionPosition(val)}>
+                                <SelectTrigger id="cap-pos" className="h-8 bg-zinc-900/50 border-zinc-800">
+                                  <SelectValue placeholder="Position" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-300">
+                                  <SelectItem value="top">Top</SelectItem>
+                                  <SelectItem value="center">Center</SelectItem>
+                                  <SelectItem value="bottom">Bottom</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                              <Label htmlFor="cap-align" className="text-zinc-400 font-semibold">
+                                Alignment
+                              </Label>
+                              <Select value={captionAlignment} onValueChange={(val) => setCaptionAlignment(val)}>
+                                <SelectTrigger id="cap-align" className="h-8 bg-zinc-900/50 border-zinc-800">
+                                  <SelectValue placeholder="Alignment" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-300">
+                                  <SelectItem value="left">Left</SelectItem>
+                                  <SelectItem value="center">Center</SelectItem>
+                                  <SelectItem value="right">Right</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
                               <Label htmlFor="bg-music-sel" className="text-zinc-400 font-semibold">
                                 Background Music
                               </Label>
@@ -2099,13 +2269,15 @@ export default function App() {
             </section>
 
             {/* Resize handle right */}
-            <div
-              onMouseDown={handleRightResize}
-              className="w-1 cursor-col-resize hover:bg-zinc-800 bg-[#09090b] transition-colors self-stretch"
-            />
+            {isLargeScreen && (
+              <div
+                onMouseDown={handleRightResize}
+                className="w-1 cursor-col-resize hover:bg-zinc-800 bg-[#09090b] transition-colors self-stretch"
+              />
+            )}
 
             {/* RIGHT COLUMN: Spikes & Render Status Panels */}
-            <section className="flex flex-col gap-4 p-4 border-l border-zinc-900 overflow-y-auto no-scrollbar">
+            <section className={`flex flex-col gap-4 p-4 lg:border-l border-zinc-900 ${isLargeScreen ? 'overflow-y-auto no-scrollbar' : ''}`}>
               {/* Highlights spike panel */}
               <Card className="border-zinc-800/80 bg-zinc-950/30 overflow-hidden">
                 <div
@@ -2135,8 +2307,8 @@ export default function App() {
                             <div
                               key={index}
                               className={`rounded-lg border transition-all flex flex-col gap-0 overflow-hidden ${isActive
-                                  ? "bg-zinc-900 border-zinc-650 shadow"
-                                  : "bg-zinc-950/20 border-zinc-900"
+                                ? "bg-zinc-900 border-zinc-650 shadow"
+                                : "bg-zinc-950/20 border-zinc-900"
                                 }`}
                             >
                               {/* Clip header row – click to select */}
@@ -2170,8 +2342,8 @@ export default function App() {
                                       handleGenerateAICaptions(clip)
                                     }}
                                     className={`h-7 text-[11px] flex-1 gap-1.5 font-bold transition-all ${captionSource === "local_ai"
-                                        ? "bg-violet-900/40 border border-violet-800 text-violet-300 hover:bg-violet-900/60"
-                                        : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700"
+                                      ? "bg-violet-900/40 border border-violet-800 text-violet-300 hover:bg-violet-900/60"
+                                      : "bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700"
                                       }`}
                                   >
                                     {isGeneratingCaptions ? (
@@ -2182,8 +2354,8 @@ export default function App() {
                                   </Button>
                                   {captionSource && (
                                     <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${captionSource === "local_ai"
-                                        ? "text-violet-400 bg-violet-950/30 border-violet-900"
-                                        : "text-zinc-500 bg-zinc-900 border-zinc-800"
+                                      ? "text-violet-400 bg-violet-950/30 border-violet-900"
+                                      : "text-zinc-500 bg-zinc-900 border-zinc-800"
                                       }`}>
                                       {captionSource === "local_ai" ? "Local AI" : "Mock"}
                                     </span>
