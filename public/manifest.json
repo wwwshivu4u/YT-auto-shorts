@@ -1,0 +1,22 @@
+{
+  "name": "ShortsForge Stream-to-Shorts Editor",
+  "short_name": "ShortsForge",
+  "description": "Autonomous YouTube Live Stream to Shorts cutting, editing, and uploading workspace.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

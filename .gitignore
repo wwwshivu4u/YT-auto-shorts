@@ -1,0 +1,46 @@
+# =============================================
+# ShortsForge – .gitignore
+# =============================================
+
+# --- Private secrets (NEVER commit these) ---
+.env
+client_secrets.json
+*.token.json
+token.pickle
+token.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.log
+
+# --- Node / Vite ---
+node_modules/
+dist/
+.vite/
+
+# --- Local data & renders ---
+renders/
+audio/
+uploads/
+projects_db.txt
+*.mp4
+*.part
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- IDE ---
+.vscode/settings.json
+.idea/
+*.suo
+*.user
